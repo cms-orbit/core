@@ -40,10 +40,18 @@ class EntityRequest extends FormRequest
     }
 
     /**
-     * A fresh (unsaved) model instance.
+     * Return a fresh entity model when called without an input key.
+     *
+     * @param class-string<Model>|\Closure|null $modelClass
+     *
+     * @return ($key is null ? Model : Model|null)
      */
-    public function model(): Model
+    public function model(mixed $key = null, mixed $modelClass = null, ?\Closure $callback = null): ?Model
     {
+        if ($key !== null && method_exists(FormRequest::class, 'model')) {
+            return parent::model($key, $modelClass, $callback);
+        }
+
         return $this->entity()->newModel();
     }
 
