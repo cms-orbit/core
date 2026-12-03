@@ -17,8 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # php ^8.4 라인. 8.5 도 함께 돌려 다음 버전에서 깨지는 것을 미리 본다.
-        php: ['8.4', '8.5']
+        php: ['8.4', '8.5', '8.6']
 
     steps:
       - uses: actions/checkout@v5
