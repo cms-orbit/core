@@ -2,6 +2,16 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.10 - 2026-12-15
+
+### Fixed
+
+- `EntityRequest::model()` now accepts the same arguments as Laravel's `FormRequest::model()` (added in Laravel 13.46), so Orbit CRUD requests no longer fatal on current Laravel 13 releases.
+
+### Validation
+
+- Laravel 13.46 host with Orbit Core installed through `orbit:install`: 321 host tests, PostgreSQL 18 fresh migration, Orbit admin and entity screens, and production builds passed.
+
 ## 4.7.9 - 2026-10-16
 
 ### Changed
