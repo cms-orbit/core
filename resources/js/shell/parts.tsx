@@ -411,8 +411,8 @@ export function IconRail({
     return (
         <aside
             className={cn(
-                'sticky top-0 flex h-screen w-16 shrink-0 self-start flex-col items-center gap-1 overflow-hidden py-3',
-                variant === 'mobile' ? 'flex' : 'hidden md:flex',
+                'flex w-16 shrink-0 flex-col items-center gap-1 overflow-hidden py-3',
+                variant === 'mobile' ? 'h-full' : 'sticky top-0 hidden h-screen self-start md:flex',
             )}
             style={{
                 backgroundColor: toneVar('rail-bg', '#ffffff'),
@@ -623,6 +623,7 @@ export function SidebarPanel({
     showAllSections = false,
     sectionHeaderStyle = 'subtle',
     collapsibleSections = false,
+    variant = 'desktop',
 }: {
     brand?: OrbitBrand;
     homeUrl?: string;
@@ -633,6 +634,7 @@ export function SidebarPanel({
     showAllSections?: boolean;
     sectionHeaderStyle?: 'hidden' | 'subtle' | 'detailed';
     collapsibleSections?: boolean;
+    variant?: 'desktop' | 'mobile';
 }) {
     const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
     const groupedSections = useMemo(
@@ -681,7 +683,10 @@ export function SidebarPanel({
 
     return (
         <aside
-            className="sticky top-0 flex h-screen w-60 shrink-0 self-start flex-col"
+            className={cn(
+                'flex flex-col',
+                variant === 'mobile' ? 'h-full w-60 min-w-0 shrink' : 'sticky top-0 h-screen w-60 shrink-0 self-start',
+            )}
             style={{
                 backgroundColor: toneVar('nav-bg', '#ffffff'),
                 borderRight: `1px solid ${toneVar('nav-border', '#e2e8f0')}`,
@@ -733,7 +738,10 @@ export function SidebarPanel({
                 )}
             </div>
 
-            <div className="border-t p-3" style={{ borderColor: toneVar('nav-border', '#e2e8f0') }}>
+            <div
+                className="border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                style={{ borderColor: toneVar('nav-border', '#e2e8f0') }}
+            >
                 <UserMenu user={user} compact />
             </div>
         </aside>
@@ -946,19 +954,33 @@ export function Breadcrumbs({ items }: { items?: Breadcrumb[] }) {
     }
 
     return (
-        <nav className="flex items-center gap-1.5 truncate text-sm" style={{ color: toneVar('secondary', '#64748b') }}>
-            {items.map((crumb, index) => (
-                <span key={`${crumb.label}-${index}`} className="flex items-center gap-1.5">
-                    {index > 0 ? <span style={{ color: toneVar('nav-border', '#cbd5e1') }}>/</span> : null}
-                    {crumb.url ? (
-                        <Link href={crumb.url}>
-                            {crumb.label}
-                        </Link>
-                    ) : (
-                        <span>{crumb.label}</span>
-                    )}
-                </span>
-            ))}
+        <nav
+            className="flex min-w-0 items-center gap-1.5 overflow-hidden text-sm whitespace-nowrap"
+            style={{ color: toneVar('secondary', '#64748b') }}
+        >
+            {items.map((crumb, index) => {
+                const isLast = index === items.length - 1;
+
+                return (
+                    <span
+                        key={`${crumb.label}-${index}`}
+                        className={cn('min-w-0 items-center gap-1.5', isLast ? 'flex' : 'hidden shrink-0 sm:flex')}
+                    >
+                        {index > 0 ? (
+                            <span className={isLast ? 'hidden sm:inline' : undefined} style={{ color: toneVar('nav-border', '#cbd5e1') }}>
+                                /
+                            </span>
+                        ) : null}
+                        {crumb.url ? (
+                            <Link href={crumb.url} className="truncate">
+                                {crumb.label}
+                            </Link>
+                        ) : (
+                            <span className="truncate">{crumb.label}</span>
+                        )}
+                    </span>
+                );
+            })}
         </nav>
     );
 }
@@ -976,7 +998,7 @@ export function HeaderActions({
     showUserMenu?: boolean;
 }) {
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {themeToggleEnabled !== false ? <ThemeModeSwitcher defaultMode={themeMode} /> : null}
             <LanguageSwitcher />
             <NotificationCenter />
@@ -984,6 +1006,7 @@ export function HeaderActions({
         </div>
     );
 }
+
 
 /** Mobile drawer toggle button (hidden on md+). */
 export function MobileMenuButton({ onClick }: { onClick: () => void }) {
@@ -1030,3 +1053,5 @@ export function PageBody({ title, description, actions, children, contentWidth =
         </main>
     );
 }
+
+export { MobileDrawer } from './mobile-drawer';

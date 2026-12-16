@@ -79,7 +79,7 @@ export function TableHeaderCell({
     return (
         <th
             className={cn(
-                'px-4 py-2.5 text-xs font-medium first:pl-5 last:pr-5',
+                'px-4 py-2.5 text-xs font-medium whitespace-nowrap first:pl-5 last:pr-5',
                 alignClass,
                 className,
             )}
@@ -90,7 +90,7 @@ export function TableHeaderCell({
                 <button
                     type="button"
                     onClick={onSort}
-                    className="inline-flex items-center gap-1 hover:text-[var(--color-orbit-secondary,#334155)]"
+                    className="inline-flex items-center gap-1 whitespace-nowrap hover:text-[var(--color-orbit-secondary,#334155)]"
                 >
                     {children}
                     <Icon

@@ -2,6 +2,21 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.11 - 2026-12-16
+
+### Fixed
+
+- The icon rail and sidebar panel no longer break on phones: every layout mode (`sidebar-split`, palette split, `sidebar-single`, `topbar`, `hybrid`) now opens navigation in a shared `MobileDrawer` with dynamic-viewport sizing, body scroll lock, Escape/backdrop close and `aria-modal`.
+- Long breadcrumbs truncate instead of pushing header actions off screen, and header actions shrink on narrow viewports.
+- Table header cells no longer wrap mid-word.
+- `ShareOrbitInertia` versions Orbit pages separately from the host app (`orbit:` prefix), so moving between a host Inertia app and the Orbit shell triggers a full reload instead of mixing assets.
+- The shell home link follows `orbit.index` instead of assuming the default dashboard route.
+
+### Validation
+
+- New unit test for the Orbit Inertia asset version and a Chromium regression test for the mobile drawer; existing frontend regressions and TypeScript checks pass.
+- Laravel 13 host (AI Market): 358 host tests, production build, and mobile/desktop smoke checks of the admin shell passed.
+
 ## 4.7.10 - 2026-12-15
 
 ### Fixed

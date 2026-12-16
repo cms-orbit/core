@@ -45,6 +45,12 @@ class ShareOrbitInertia
     {
         Inertia::setRootView('orbit::orbit.app');
 
+        // The admin shell boots its own root view and stylesheet, so a client-side
+        // visit between the host app and the admin must become a full page load.
+        // A distinct asset version makes Inertia answer such visits with 409.
+        $hostVersion = (string) Inertia::getVersion();
+        Inertia::version(static fn (): string => 'orbit:'.$hostVersion);
+
         Inertia::share([
             'name' => config('app.name'),
             'auth' => [
@@ -54,6 +60,21 @@ class ShareOrbitInertia
         ]);
 
         return $next($request);
+    }
+
+    /**
+     * URL of the admin home: the configured `orbit.index` route, falling back to
+     * the bundled dashboard.
+     */
+    protected function homeUrl(): string
+    {
+        foreach ([config('orbit.index'), 'orbit.main'] as $name) {
+            if (is_string($name) && $name !== 'orbit.index' && Route::has($name)) {
+                return route($name);
+            }
+        }
+
+        return '/main';
     }
 
     /**
@@ -71,7 +92,7 @@ class ShareOrbitInertia
             'menu'          => $this->safe(fn () => Orbit::getMenu(), []),
             'sections'      => $this->safe(fn () => Orbit::getSections(), []),
             'permissions'   => $user?->getAttribute('permissions') ?? [],
-            'home'          => Route::has('orbit.main') ? route('orbit.main') : '/main',
+            'home'          => $this->homeUrl(),
             'user'          => $this->orbitUser($user),
             'flash'         => $this->orbitFlash($request),
             'brand'         => $this->safe(fn () => $this->orbitBrand($request), $this->orbitBrandDefaults()),

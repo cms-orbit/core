@@ -8,6 +8,7 @@ import {
     Breadcrumbs,
     ContentContainer,
     HeaderActions,
+    MobileDrawer,
     MobileMenuButton,
     PageBody,
     SidebarPanel,
@@ -221,11 +222,9 @@ export function TopbarLayoutView({ orbit, brand, currentPath, breadcrumbs, ...co
                 <PageBody {...content} contentWidth={contentWidth} />
             </div>
 
-            {mobileOpen ? (
-                <div className="fixed inset-0 z-40 flex md:hidden">
-                    <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} aria-hidden />
-                    <div className="relative z-10 flex h-full">
+            <MobileDrawer open={mobileOpen} onClose={() => setMobileOpen(false)}>
                         <SidebarPanel
+                    variant="mobile"
                             brand={brand}
                             homeUrl={homeUrl}
                             sections={sections}
@@ -233,9 +232,7 @@ export function TopbarLayoutView({ orbit, brand, currentPath, breadcrumbs, ...co
                             currentPath={currentPath}
                             user={orbit.user ?? null}
                         />
-                    </div>
-                </div>
-            ) : null}
+                    </MobileDrawer>
         </div>
     );
 }

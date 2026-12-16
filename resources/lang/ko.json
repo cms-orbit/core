@@ -790,5 +790,7 @@
     "You don't have access to it": "접근 권한이 없습니다",
     "You requested a page that doesn't exist.": "존재하지 않는 페이지를 요청했습니다.",
     "You're all caught up.": "모든 알림을 확인했습니다.",
-    "Your password has been updated.": "비밀번호가 업데이트되었습니다."
+    "Your password has been updated.": "비밀번호가 업데이트되었습니다.",
+    "Menu": "메뉴",
+    "Close menu": "메뉴 닫기"
 }
