@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import {
     type DarkModeSetting,
-    ORBIT_THEME_MODE_EVENT,
     type ThemeModeOption,
     normalizeThemeMode,
     resolveThemeMode,
     storeThemeMode,
+    subscribeThemeMode,
 } from '../theme/branding';
 import { cn } from '../lib/cn';
 import { useT } from '../lib/i18n';
@@ -24,19 +24,11 @@ const OPTIONS: Array<{
 export function ThemeModeSwitcher({ defaultMode }: { defaultMode?: DarkModeSetting | null }) {
     const t = useT();
     const [open, setOpen] = useState(false);
-    const [mode, setMode] = useState<ThemeModeOption>(() => normalizeThemeMode(defaultMode));
-
-    useEffect(() => {
-        setMode(resolveThemeMode(defaultMode));
-    }, [defaultMode]);
-
-    useEffect(() => {
-        const sync = () => setMode(resolveThemeMode(defaultMode));
-
-        window.addEventListener(ORBIT_THEME_MODE_EVENT, sync);
-
-        return () => window.removeEventListener(ORBIT_THEME_MODE_EVENT, sync);
-    }, [defaultMode]);
+    const mode = useSyncExternalStore(
+        subscribeThemeMode,
+        () => resolveThemeMode(defaultMode),
+        () => normalizeThemeMode(defaultMode),
+    );
 
     const current = OPTIONS.find((option) => option.value === mode) ?? OPTIONS[0];
 

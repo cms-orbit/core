@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
@@ -5,7 +6,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 test('Cropper 2 exports the requested dimensions and cleans up when reopened', async () => {
-    const server = await createServer({ configFile: false, plugins: [react()], server: { host: '127.0.0.1', port: 0 } });
+    const server = await createServer({ configFile: false, cacheDir: 'node_modules/.vite-frontend/cropper', plugins: [react()], server: { host: '127.0.0.1', port: 0 } });
     await server.listen();
     const browser = await chromium.launch();
     try {

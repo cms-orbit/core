@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isTransparentColor, resolveOpaqueColor } from '../lib/color-value';
 
 export interface BrandColors {
@@ -348,6 +348,12 @@ export function resolveThemeMode(
     return readStoredThemeMode() ?? normalizeThemeMode(setting);
 }
 
+export function subscribeThemeMode(onStoreChange: () => void): () => void {
+    window.addEventListener(ORBIT_THEME_MODE_EVENT, onStoreChange);
+
+    return () => window.removeEventListener(ORBIT_THEME_MODE_EVENT, onStoreChange);
+}
+
 export function storeThemeMode(mode: ThemeModeOption): void {
     if (typeof window === 'undefined') {
         return;
@@ -449,12 +455,10 @@ function applyFavicon(
  */
 export function useBrandTheme(brand: OrbitBrand | undefined): React.CSSProperties {
     const serverTone: ThemeTone = brand?.activeTone === 'dark' ? 'dark' : 'light';
-    const [activeTone, setActiveTone] = useState<ThemeTone>(serverTone);
-    const [hasHydrated, setHasHydrated] = useState(false);
+    const effectiveTone = useSyncExternalStore(subscribeThemeMode, readDocumentThemeTone, () => serverTone);
     const colors = useMemo(() => resolveBrandColors(brand), [brand]);
     const themeToggleEnabled = brand?.themeToggleEnabled ?? true;
     const themeModeSetting = brand?.themeMode ?? brand?.darkMode;
-    const effectiveTone = hasHydrated ? activeTone : serverTone;
     const tokens = useMemo(
         () => resolveThemeTokensForTone(brand, effectiveTone),
         [brand, effectiveTone],
@@ -462,8 +466,9 @@ export function useBrandTheme(brand: OrbitBrand | undefined): React.CSSPropertie
 
     useEffect(() => {
         applyDarkMode(themeModeSetting, themeToggleEnabled, true);
-        setActiveTone(readDocumentThemeTone());
-        setHasHydrated(true);
+        window.dispatchEvent(new CustomEvent(ORBIT_THEME_MODE_EVENT, {
+            detail: resolveThemeMode(themeModeSetting, themeToggleEnabled),
+        }));
     }, [themeModeSetting, themeToggleEnabled]);
 
     useEffect(() => {
@@ -471,22 +476,17 @@ export function useBrandTheme(brand: OrbitBrand | undefined): React.CSSPropertie
             return;
         }
 
-        const syncActiveTone = () => {
-            setActiveTone(readDocumentThemeTone());
-        };
         const media = window.matchMedia?.('(prefers-color-scheme: dark)');
         const handleMediaChange = () => {
             if (resolveThemeMode(themeModeSetting, themeToggleEnabled) === 'system') {
                 applyDarkMode(themeModeSetting, themeToggleEnabled, true);
-                syncActiveTone();
+                window.dispatchEvent(new CustomEvent(ORBIT_THEME_MODE_EVENT, { detail: 'system' }));
             }
         };
 
-        window.addEventListener(ORBIT_THEME_MODE_EVENT, syncActiveTone);
         media?.addEventListener?.('change', handleMediaChange);
 
         return () => {
-            window.removeEventListener(ORBIT_THEME_MODE_EVENT, syncActiveTone);
             media?.removeEventListener?.('change', handleMediaChange);
         };
     }, [themeModeSetting, themeToggleEnabled]);

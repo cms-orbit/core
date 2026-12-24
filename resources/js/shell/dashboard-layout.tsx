@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { createElement } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import type { Breadcrumb } from '../contract';
 import { resolveShellLayout } from '../registry';
 import type { ContentWidthOption, LayoutMode } from '../theme/branding';
@@ -78,18 +79,17 @@ export function DashboardLayout({
     return (
         <OrbitProviders>
             <div style={brandStyle}>
-                <LayoutView
-                    orbit={orbit}
-                    brand={brand}
-                    currentPath={currentPath}
-                    title={title}
-                    description={description}
-                    breadcrumbs={breadcrumbs}
-                    actions={actions}
-                    contentWidth={contentWidth}
-                >
-                    {children}
-                </LayoutView>
+                {createElement(LayoutView as ComponentType<LayoutViewProps>, {
+                    orbit,
+                    brand,
+                    currentPath,
+                    title,
+                    description,
+                    breadcrumbs,
+                    actions,
+                    contentWidth,
+                    children,
+                })}
             </div>
         </OrbitProviders>
     );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { FieldNode, LayoutComponentProps } from '../contract';
 import { AttachField } from '../fields/upload';
 import { useOptionalOrbitForm } from '../form-context';
@@ -55,15 +55,15 @@ function mediaItemsToUrl(items: MediaItem[]): string | null {
     return first.thumbnail ?? first.url ?? null;
 }
 
+// The host and origin stay fixed throughout an Inertia navigation. The server
+// snapshot deliberately matches the markup sent before browser hydration.
+const subscribeOrigin = () => () => {};
+
 function usePreviewOrigin(): { previewUrl: string; previewHostname: string } {
-    const [origin, setOrigin] = useState({ previewUrl: '', previewHostname: '' });
+    const previewUrl = useSyncExternalStore(subscribeOrigin, () => window.location.origin, () => '');
+    const previewHostname = previewUrl ? new URL(previewUrl).hostname : '';
 
-    useEffect(() => {
-        const { origin: previewUrl, hostname: previewHostname } = window.location;
-        setOrigin({ previewUrl, previewHostname });
-    }, []);
-
-    return origin;
+    return { previewUrl, previewHostname };
 }
 
 /** SEO settings with live search and social share previews. */

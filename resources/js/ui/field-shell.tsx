@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { cn } from '../lib/cn';
 import { Icon } from './icon';
 
@@ -33,11 +33,15 @@ export function FieldShell({
     const hasError = Boolean(error);
     const [collapsed, setCollapsed] = useState(defaultCollapsed && !hasError);
 
-    useEffect(() => {
+    const [previousHasError, setPreviousHasError] = useState(hasError);
+
+    if (previousHasError !== hasError) {
+        setPreviousHasError(hasError);
+
         if (hasError) {
             setCollapsed(false);
         }
-    }, [hasError]);
+    }
 
     return (
         <div className={cn(compact ? 'mb-0' : 'mb-4', className)}>

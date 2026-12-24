@@ -15,7 +15,7 @@ import {
  * sidebar lists that section's items.
  */
 export function SplitLayoutView({ orbit, brand, currentPath, breadcrumbs, ...content }: LayoutViewProps) {
-    const { sections, activeKey, selectedKey, setSelectedKey, mobileOpen, setMobileOpen, selectedSection } =
+    const { sections, activeKey, setSelectedKey, mobileOpen, setMobileOpen, selectedSection } =
         useMenuState(orbit.menu ?? [], currentPath, orbit.sections ?? {});
 
     return (

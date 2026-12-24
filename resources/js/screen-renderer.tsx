@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import type {
     CustomComponentProps,
     FieldComponentProps,
@@ -172,9 +173,8 @@ export function LayoutNodeRenderer({
             props: readLayoutData(node),
         };
 
-        const CustomComponentImpl = customComponent;
-
-        return <CustomComponentImpl {...componentProps} />;
+        // The registry returns an existing component type, not a component factory.
+        return createElement(customComponent, componentProps);
     }
 
     const Component = resolveLayout(node.type) as LayoutComponent | undefined;
