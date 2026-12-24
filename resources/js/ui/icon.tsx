@@ -1,3 +1,4 @@
+import { createElement } from 'react';
 import * as BootstrapIcons from 'react-bootstrap-icons';
 import type { Icon as BootstrapIconComponent } from 'react-bootstrap-icons';
 
@@ -63,5 +64,5 @@ export function Icon({ name, size = '1em', className }: IconProps) {
         return null;
     }
 
-    return <Resolved size={size} className={className} aria-hidden focusable={false} />;
+    return createElement(Resolved, { size, className, 'aria-hidden': true, focusable: false });
 }

@@ -202,8 +202,8 @@ export function PermissionMatrixField(props: FieldComponentProps) {
     const form = useOptionalOrbitForm();
     const { value, errors, onChange, name } = props;
     const groups = (props.node.props?.groups as PermissionGroup[] | undefined) ?? [];
-    const inheritedFromServer = (props.node.props?.inheritedPermissions as PermissionMap | undefined) ?? {};
-    const rolePermissionsById = attr<Record<string, PermissionMap>>(props, 'rolePermissionsById') ?? {};
+    const inheritedFromServer = props.node.props?.inheritedPermissions as PermissionMap | undefined;
+    const rolePermissionsById = attr<Record<string, PermissionMap>>(props, 'rolePermissionsById');
     const disabled = bool(attr(props, 'disabled')) || bool(attr(props, 'readOnly'));
     const readOnly = bool(attr(props, 'readOnly'));
     const collapsible = bool(attr(props, 'collapsible'));
@@ -216,13 +216,13 @@ export function PermissionMatrixField(props: FieldComponentProps) {
         : toStringArray(rolesFieldName ? form?.getValue(rolesFieldName) : undefined);
 
     const inheritedPermissions = useMemo(
-        () => mergeRolePermissions(selectedRoleIds, rolePermissionsById, inheritedFromServer),
+        () => mergeRolePermissions(selectedRoleIds, rolePermissionsById ?? {}, inheritedFromServer ?? {}),
         [selectedRoleIds, rolePermissionsById, inheritedFromServer],
     );
     const explicitPermissions = useMemo(() => toPermissionMap(value), [value]);
     const overrideMode =
         readOnly ||
-        Object.keys(rolePermissionsById).length > 0 ||
+        Object.keys(rolePermissionsById ?? {}).length > 0 ||
         Object.keys(inheritedPermissions).length > 0;
 
     const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>

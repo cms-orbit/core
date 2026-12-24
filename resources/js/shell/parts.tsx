@@ -1,9 +1,10 @@
 import { Link, router } from '@inertiajs/react';
 import { logout as orbitLogout } from '@/routes/orbit';
 import { profile as orbitProfile } from '@/routes/orbit';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Breadcrumb } from '../contract';
+import { useStoredPreference, writeStoredPreference } from '../lib/browser-preferences';
 import { cn } from '../lib/cn';
 import type { OrbitI18n } from '../lib/i18n';
 import { useT } from '../lib/i18n';
@@ -636,44 +637,33 @@ export function SidebarPanel({
     collapsibleSections?: boolean;
     variant?: 'desktop' | 'mobile';
 }) {
-    const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+    const storedSections = useStoredPreference(SINGLE_SIDEBAR_SECTION_STORAGE_KEY, collapsibleSections);
+    let collapsedSections: Record<string, boolean> = {};
+
+    if (storedSections !== null) {
+        try {
+            const parsed: unknown = JSON.parse(storedSections);
+
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                collapsedSections = Object.fromEntries(
+                    Object.entries(parsed).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean'),
+                );
+            }
+        } catch {
+            // Ignore malformed client state and keep defaults.
+        }
+    }
+
     const groupedSections = useMemo(
         () => splitSectionsByPlacement(sections ?? [], 'sidebar'),
         [sections],
     );
     const shouldRenderSectionPanel = showAllSections || hasSectionSidebarContent(section ?? null);
 
-    useEffect(() => {
-        if (!collapsibleSections || typeof window === 'undefined') {
-            return;
-        }
-
-        try {
-            const stored = window.localStorage.getItem(SINGLE_SIDEBAR_SECTION_STORAGE_KEY);
-
-            if (stored) {
-                setCollapsedSections(JSON.parse(stored) as Record<string, boolean>);
-            }
-        } catch {
-            // Ignore malformed client state and keep defaults.
-        }
-    }, [collapsibleSections]);
-
-    useEffect(() => {
-        if (!collapsibleSections || typeof window === 'undefined') {
-            return;
-        }
-
-        window.localStorage.setItem(
-            SINGLE_SIDEBAR_SECTION_STORAGE_KEY,
-            JSON.stringify(collapsedSections),
-        );
-    }, [collapsedSections, collapsibleSections]);
-
     const toggleSection = (key: string) => {
-        setCollapsedSections((current) => ({
-            ...current,
-            [key]: !current[key],
+        writeStoredPreference(SINGLE_SIDEBAR_SECTION_STORAGE_KEY, JSON.stringify({
+            ...collapsedSections,
+            [key]: !collapsedSections[key],
         }));
     };
 

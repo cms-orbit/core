@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 test('Mobile drawer is a modal dialog that locks page scroll and closes on Escape and backdrop', async () => {
     const server = await createServer({
         configFile: false,
+        cacheDir: 'node_modules/.vite-frontend/mobile-drawer',
         plugins: [react()],
         resolve: { alias: { '@inertiajs/react': fileURLToPath(new URL('./inertia-stub.ts', import.meta.url)) } },
         server: { host: '127.0.0.1', port: 0 },

@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import react from '@vitejs/plugin-react';
 
 test('Rich text loads saved HTML and emits edited HTML and Markdown', async () => {
-    const server = await createServer({ configFile: false, plugins: [react()], server: { host: '127.0.0.1', port: 0 } });
+    const server = await createServer({ configFile: false, cacheDir: 'node_modules/.vite-frontend/rich-text', plugins: [react()], server: { host: '127.0.0.1', port: 0 } });
     await server.listen();
     const browser = await chromium.launch();
     try {

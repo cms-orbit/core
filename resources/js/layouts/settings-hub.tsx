@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import type { LayoutComponentProps } from '../contract';
+import { notifyBrowserPreferenceChange, subscribeBrowserPreferences } from '../lib/browser-preferences';
 import { cn } from '../lib/cn';
 import { readCookie, writeCookie } from '../lib/cookies';
 import { Icon } from '../ui/icon';
@@ -56,21 +57,20 @@ function parseAccordionState(raw: string | null, sectionIds: string[]): Accordio
 }
 
 function useSettingsAccordionState(sectionIds: string[]) {
-    const sectionKey = sectionIds.join('|');
-    const [openSections, setOpenSections] = useState<AccordionState>(() => defaultAccordionState(sectionIds));
-
-    useEffect(() => {
-        setOpenSections(parseAccordionState(readCookie(SETTINGS_ACCORDION_COOKIE_KEY), sectionIds));
-    }, [sectionKey]);
+    const stored = useSyncExternalStore(subscribeBrowserPreferences, () => {
+        try {
+            return readCookie(SETTINGS_ACCORDION_COOKIE_KEY);
+        } catch {
+            return null;
+        }
+    }, () => null);
+    const openSections = useMemo(() => parseAccordionState(stored, sectionIds), [stored, sectionIds]);
 
     const toggleSection = useCallback((sectionId: string) => {
-        setOpenSections((current) => {
-            const next = { ...current, [sectionId]: !current[sectionId] };
-            writeCookie(SETTINGS_ACCORDION_COOKIE_KEY, JSON.stringify(next));
-
-            return next;
-        });
-    }, []);
+        const next = { ...openSections, [sectionId]: !openSections[sectionId] };
+        writeCookie(SETTINGS_ACCORDION_COOKIE_KEY, JSON.stringify(next));
+        notifyBrowserPreferenceChange();
+    }, [openSections]);
 
     return { openSections, toggleSection };
 }

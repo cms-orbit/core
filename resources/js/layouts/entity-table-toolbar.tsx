@@ -241,14 +241,18 @@ function InlineTableFilter({ field }: { field: FieldNode }) {
         void url;
 
         return readInlineFilterFromLocation(paramName);
-    }, [fieldName, field.value, paramName, url]);
-    const [pending, setPending] = useState<string[] | null>(null);
+    }, [field.value, paramName, url]);
+    const committedKey = JSON.stringify([paramName, url, committed]);
+    const [pending, setPending] = useState<{ key: string; values: string[] | null }>({
+        key: committedKey,
+        values: null,
+    });
 
-    useEffect(() => {
-        setPending(null);
-    }, [committed]);
+    if (pending.key !== committedKey) {
+        setPending({ key: committedKey, values: null });
+    }
 
-    const selected = pending ?? committed;
+    const selected = pending.key === committedKey ? pending.values ?? committed : committed;
 
     const apply = (values: string[]) => {
         // Guard the value actually passed down. FieldNode.name is nullable, so
@@ -260,7 +264,7 @@ function InlineTableFilter({ field }: { field: FieldNode }) {
 
         const next = uniqueFilterValues(values);
 
-        setPending(next);
+        setPending({ key: committedKey, values: next });
         visitWithInlineFilter(paramName, next);
     };
 
@@ -880,12 +884,19 @@ function visitWithParams(
 export function TableFilterTabs({ column, total }: { column: ColumnNode; total?: number }) {
     const t = useT();
     const { url } = usePage();
-    const [active, setActive] = useState(() => currentQueryFilter(column.column, url));
+    const committed = currentQueryFilter(column.column, url);
+    const committedKey = JSON.stringify([column.column, url, committed]);
+    const [pending, setPending] = useState<{ key: string; value: string | null }>({
+        key: committedKey,
+        value: null,
+    });
     const options = selectOptions(column);
 
-    useEffect(() => {
-        setActive(currentQueryFilter(column.column, url));
-    }, [column.column, url]);
+    if (pending.key !== committedKey) {
+        setPending({ key: committedKey, value: null });
+    }
+
+    const active = pending.key === committedKey ? pending.value ?? committed : committed;
 
     if (options.length === 0) {
         return null;
@@ -897,7 +908,7 @@ export function TableFilterTabs({ column, total }: { column: ColumnNode; total?:
     ];
 
     const selectTab = (value: string) => {
-        setActive(value);
+        setPending({ key: committedKey, value });
 
         visitWithParams((params) => {
             clearTabFilterParam(params, column.column);

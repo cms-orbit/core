@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { ColumnNode, FieldNode, LayoutComponentProps, LayoutNode } from './contract';
 import { ChartLayout } from './layouts/chart';
 import { EntityTableToolbar, TableFilterTabs, TablePagination, defaultHiddenColumnSlugs, tableFilterFields } from './layouts/entity-table-toolbar';
@@ -12,11 +12,11 @@ import { BrandingSettingsLayout } from './layouts/branding-settings';
 import { SeoSettingsLayout } from './layouts/seo-settings';
 import { SettingsHubLayout } from './layouts/settings-hub';
 import { SortableLayout } from './layouts/sortable';
+import { useStoredPreference, writeStoredPreference } from './lib/browser-preferences';
 import { cn } from './lib/cn';
 import { useT } from './lib/i18n';
 import type { LayoutComponent } from './registry';
 import {
-    ActionBar,
     ActionRenderer,
     FieldRenderer,
     LayoutChildren,
@@ -290,24 +290,24 @@ export function TableLayout({ node, data, screen }: LayoutComponentProps) {
     const filterFields = tableFilterFields(node.data.filterFields);
     const inlineFilterFields = tableFilterFields(node.data.inlineFilterFields);
     const storageKey = `orbit.table.columns.${target ?? node.key}`;
-    const [hiddenSlugs, setHiddenSlugs] = useState<string[]>(() => defaultHiddenColumnSlugs(columns));
-    const visibleColumns = columns.filter((column) => !hiddenSlugs.includes(column.slug));
-    const tabFilterColumn = columns.find((column) => column.filterTabs && column.filter) ?? null;
-    const { url } = usePage();
+    const storedColumns = useStoredPreference(storageKey);
+    let hiddenSlugs = defaultHiddenColumnSlugs(columns);
 
-    useEffect(() => {
-        const stored = window.localStorage.getItem(storageKey);
-
-        if (! stored) {
-            return;
-        }
-
+    if (storedColumns !== null) {
         try {
-            setHiddenSlugs(JSON.parse(stored) as string[]);
+            const parsed: unknown = JSON.parse(storedColumns);
+
+            if (Array.isArray(parsed) && parsed.every((slug) => typeof slug === 'string')) {
+                hiddenSlugs = parsed;
+            }
         } catch {
             // Ignore invalid stored preferences.
         }
-    }, [storageKey]);
+    }
+
+    const visibleColumns = columns.filter((column) => !hiddenSlugs.includes(column.slug));
+    const tabFilterColumn = columns.find((column) => column.filterTabs && column.filter) ?? null;
+    const { url } = usePage();
 
     const paginator =
         (node.data.pagination as Record<string, unknown> | null | undefined) ??
@@ -339,15 +339,11 @@ export function TableLayout({ node, data, screen }: LayoutComponentProps) {
     }, [url]);
 
     const toggleColumn = (slug: string) => {
-        setHiddenSlugs((current) => {
-            const next = current.includes(slug)
-                ? current.filter((value) => value !== slug)
-                : [...current, slug];
+        const next = hiddenSlugs.includes(slug)
+            ? hiddenSlugs.filter((value) => value !== slug)
+            : [...hiddenSlugs, slug];
 
-            window.localStorage.setItem(storageKey, JSON.stringify(next));
-
-            return next;
-        });
+        writeStoredPreference(storageKey, JSON.stringify(next));
     };
 
     return (

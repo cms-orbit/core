@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
+import type { ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
 import { cn } from '../lib/cn';
 import { Icon } from './icon';
 

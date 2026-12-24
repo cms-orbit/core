@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { FieldComponentProps } from '../contract';
 import { isTransparentColor, TRANSPARENT_COLOR } from '../lib/color-value';
 import { cn } from '../lib/cn';
@@ -45,24 +45,21 @@ export function ColorField(props: FieldComponentProps) {
     const [draft, setDraft] = useState(color);
     const [focused, setFocused] = useState(false);
 
-    const commit = useCallback(
-        (next: string) => {
-            if (isTransparentColor(next)) {
-                setDraft(TRANSPARENT_COLOR);
-                onChange?.(TRANSPARENT_COLOR);
+    const commit = (next: string) => {
+        if (isTransparentColor(next)) {
+            setDraft(TRANSPARENT_COLOR);
+            onChange?.(TRANSPARENT_COLOR);
 
-                return;
-            }
+            return;
+        }
 
-            const normalized = normalizeHex(next);
+        const normalized = normalizeHex(next);
 
-            if (HEX_PATTERN.test(normalized)) {
-                setDraft(normalized);
-                onChange?.(normalized);
-            }
-        },
-        [onChange],
-    );
+        if (HEX_PATTERN.test(normalized)) {
+            setDraft(normalized);
+            onChange?.(normalized);
+        }
+    };
 
     const display = focused ? draft : color;
 
