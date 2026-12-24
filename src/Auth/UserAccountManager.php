@@ -8,6 +8,7 @@ use CmsOrbit\Core\Auth\Enums\LoginProvider;
 use CmsOrbit\Core\Auth\Models\UserAccount;
 use CmsOrbit\Core\Auth\Support\LoginIdentifierNormalizer;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -33,12 +34,70 @@ class UserAccountManager
         $phone = LoginIdentifierNormalizer::normalize(LoginProvider::Phone, $payload['phone'] ?? null);
 
         $this->assertAtLeastOneEnabledIdentifier($user, $emailAccounts, $loginId, $phone);
-        $this->syncEmailAccounts($user, $emailAccounts, (bool) ($payload['email_verified'] ?? false));
-        $this->syncSingleLocalAccount($user, LoginProvider::Id, $loginId, true);
-        $this->syncSingleLocalAccount($user, LoginProvider::Phone, $phone, (bool) ($payload['phone_verified'] ?? false));
 
-        if (method_exists($user, 'projectPrimaryEmailAccountToUser')) {
-            $user->projectPrimaryEmailAccountToUser();
+        $field = 'emails';
+
+        try {
+            $user->getConnection()->transaction(function () use ($user, $payload, $emailAccounts, $loginId, $phone, &$field): void {
+                $this->assertIdentifiersAvailable($user, $emailAccounts['all'], $loginId, $phone);
+                $this->syncEmailAccounts($user, $emailAccounts, (bool) ($payload['email_verified'] ?? false));
+                $field = 'login_id';
+                $this->syncSingleLocalAccount($user, LoginProvider::Id, $loginId, true);
+                $field = 'phone';
+                $this->syncSingleLocalAccount($user, LoginProvider::Phone, $phone, (bool) ($payload['phone_verified'] ?? false));
+                $field = 'emails';
+
+                if (method_exists($user, 'projectPrimaryEmailAccountToUser')) {
+                    $user->projectPrimaryEmailAccountToUser();
+                }
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            // A concurrent request may claim an identifier after validation. Convert
+            // only the managed-account constraint violation, after rollback, rather
+            // than hiding unrelated database errors (or relying on a stale snapshot).
+            $message = $exception->getPrevious()?->getMessage() ?? '';
+
+            if (str_contains($message, 'user_accounts_provider_identifier_unique')
+                || str_contains($message, 'user_accounts.provider, user_accounts.normalized_identifier')) {
+                throw ValidationException::withMessages([
+                    $field => __('This login identifier is not available.'),
+                ]);
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param array<int, string> $emails
+     */
+    protected function assertIdentifiersAvailable(Model $user, array $emails, ?string $loginId, ?string $phone): void
+    {
+        $identifiers = [
+            [LoginProvider::Email, $emails, 'emails'],
+            [LoginProvider::Id, $loginId === null ? [] : [$loginId], 'login_id'],
+            [LoginProvider::Phone, $phone === null ? [] : [$phone], 'phone'],
+        ];
+        $errors = [];
+
+        foreach ($identifiers as [$provider, $values, $field]) {
+            if ($values === []) {
+                continue;
+            }
+
+            $taken = UserAccount::query()
+                ->provider($provider)
+                ->where('user_id', '!=', $user->getKey())
+                ->whereIn('normalized_identifier', $values)
+                ->exists();
+
+            if ($taken) {
+                $errors[$field] = __('This login identifier is not available.');
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
     }
 

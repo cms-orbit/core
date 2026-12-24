@@ -10,6 +10,7 @@ use CmsOrbit\Core\Auth\Enums\LoginProvider;
 use CmsOrbit\Core\Auth\Models\UserAccount;
 use CmsOrbit\Core\Auth\UserAccountManager;
 use CmsOrbit\Core\Crud\Layouts\ResourceFields;
+use CmsOrbit\Core\Crud\Requests\EntityRequest;
 use CmsOrbit\Core\Entities\Concerns\LogsCrudActivity;
 use CmsOrbit\Core\Entities\Concerns\RendersAccessBadges;
 use CmsOrbit\Core\Entities\Concerns\RendersProviderBadges;
@@ -37,6 +38,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Built-in admin entity for system users. Roles and granular permissions are
@@ -498,41 +500,56 @@ class UserEntity extends Entity
     {
         $shouldLogPasswordChange = $model->exists && $request->filled('password');
 
-        $this->persistWithActivity($request, $model, function () use ($request, $model): void {
-            $model->forceFill([
-                'name'                 => $request->input('name'),
-                'must_change_password' => $request->has('must_change_password')
-                    ? $request->boolean('must_change_password')
-                    : (! $model->exists || (bool) $model->getAttribute('must_change_password')),
-                'permissions' => $this->permissionMap($request, $model),
-                'avatar_id'   => $request->filled('avatar_id')
-                    ? (string) $request->input('avatar_id')
-                    : null,
-            ]);
+        $model->getConnection()->transaction(function () use ($request, $model, $shouldLogPasswordChange): void {
+            $this->persistWithActivity($request, $model, function () use ($request, $model): void {
+                $model->forceFill([
+                    'name'                 => $request->input('name'),
+                    'must_change_password' => $request->has('must_change_password')
+                        ? $request->boolean('must_change_password')
+                        : (! $model->exists || (bool) $model->getAttribute('must_change_password')),
+                    'permissions' => $this->permissionMap($request, $model),
+                    'avatar_id'   => $request->filled('avatar_id')
+                        ? (string) $request->input('avatar_id')
+                        : null,
+                ]);
 
-            if ($request->filled('password')) {
-                $model->forceFill(['password' => Hash::make((string) $request->input('password'))]);
+                if ($request->filled('password')) {
+                    $model->forceFill(['password' => Hash::make((string) $request->input('password'))]);
+                }
+
+                $model->save();
+
+                try {
+                    app(UserAccountManager::class)->syncManagedAccounts($model, [
+                        'emails'         => is_array($request->input('emails')) ? $request->input('emails') : [],
+                        'login_id'       => is_string($request->input('login_id')) ? $request->input('login_id') : null,
+                        'phone'          => is_string($request->input('phone')) ? $request->input('phone') : null,
+                        'email_verified' => $request->boolean('email_verified'),
+                        'phone_verified' => $request->boolean('phone_verified'),
+                    ]);
+                } catch (ValidationException $exception) {
+                    if (! $request instanceof EntityRequest) {
+                        throw $exception;
+                    }
+
+                    // The CRUD request flattens model.* for persistence, while the
+                    // Inertia fields still use that prefix when displaying errors.
+                    throw ValidationException::withMessages(collect($exception->errors())
+                        ->mapWithKeys(fn (array $messages, string $field) => [ResourceFields::PREFIX.'.'.$field => $messages])
+                        ->all());
+                }
+                $model->replaceRoles($request->input('roles', []));
+            }, ['password', 'remember_token', 'must_change_password']);
+
+            if ($shouldLogPasswordChange) {
+                $causer = $request->user(config('orbit.guard'));
+
+                app(ActivityLogger::class)->logPasswordChanged(
+                    subject: $model,
+                    causer: $causer instanceof Model ? $causer : null,
+                );
             }
-
-            $model->save();
-            app(UserAccountManager::class)->syncManagedAccounts($model, [
-                'emails'         => is_array($request->input('emails')) ? $request->input('emails') : [],
-                'login_id'       => is_string($request->input('login_id')) ? $request->input('login_id') : null,
-                'phone'          => is_string($request->input('phone')) ? $request->input('phone') : null,
-                'email_verified' => $request->boolean('email_verified'),
-                'phone_verified' => $request->boolean('phone_verified'),
-            ]);
-            $model->replaceRoles($request->input('roles', []));
-        }, ['password', 'remember_token', 'must_change_password']);
-
-        if ($shouldLogPasswordChange) {
-            $causer = $request->user(config('orbit.guard'));
-
-            app(ActivityLogger::class)->logPasswordChanged(
-                subject: $model,
-                causer: $causer instanceof Model ? $causer : null,
-            );
-        }
+        });
     }
 
     public function onDelete(Model $model): void
