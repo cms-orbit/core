@@ -33,11 +33,13 @@ use CmsOrbit\Core\Screen\Sight;
 use CmsOrbit\Core\Screen\TD;
 use CmsOrbit\Core\Support\Facades\Layout;
 use CmsOrbit\Core\Support\Facades\Orbit;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -502,31 +504,42 @@ class UserEntity extends Entity
 
         $model->getConnection()->transaction(function () use ($request, $model, $shouldLogPasswordChange): void {
             $this->persistWithActivity($request, $model, function () use ($request, $model): void {
-                $model->forceFill([
-                    'name'                 => $request->input('name'),
-                    'must_change_password' => $request->has('must_change_password')
-                        ? $request->boolean('must_change_password')
-                        : (! $model->exists || (bool) $model->getAttribute('must_change_password')),
-                    'permissions' => $this->permissionMap($request, $model),
-                    'avatar_id'   => $request->filled('avatar_id')
-                        ? (string) $request->input('avatar_id')
-                        : null,
-                ]);
-
-                if ($request->filled('password')) {
-                    $model->forceFill(['password' => Hash::make((string) $request->input('password'))]);
-                }
-
-                $model->save();
-
                 try {
-                    app(UserAccountManager::class)->syncManagedAccounts($model, [
-                        'emails'         => is_array($request->input('emails')) ? $request->input('emails') : [],
-                        'login_id'       => is_string($request->input('login_id')) ? $request->input('login_id') : null,
-                        'phone'          => is_string($request->input('phone')) ? $request->input('phone') : null,
-                        'email_verified' => $request->boolean('email_verified'),
-                        'phone_verified' => $request->boolean('phone_verified'),
+                    $roleIds = $this->submittedRoleIds($request);
+                    $existingAccounts = $this->managedAccountValues($model);
+                    $accounts = $this->submittedAccountValues($request, $model, $existingAccounts);
+                    $wasExisting = $model->exists;
+
+                    $model->forceFill([
+                        'name'                 => $request->input('name'),
+                        'must_change_password' => $request->has('must_change_password')
+                            ? $request->boolean('must_change_password')
+                            : (! $model->exists || (bool) $model->getAttribute('must_change_password')),
+                        'permissions' => $this->permissionMap($request, $model),
+                        'avatar_id'   => $request->exists('avatar_id')
+                            ? ($request->filled('avatar_id') ? (string) $request->input('avatar_id') : null)
+                            : $model->getAttribute('avatar_id'),
                     ]);
+
+                    if ($request->filled('password')) {
+                        $model->forceFill(['password' => Hash::make((string) $request->input('password'))]);
+                    }
+
+                    $model->save();
+
+                    if (! $wasExisting || $accounts !== $existingAccounts) {
+                        app(UserAccountManager::class)->syncManagedAccounts($model, $accounts);
+                    }
+
+                    if ($roleIds !== null) {
+                        $currentRoleIds = $this->selectedRoleIds($model->roles()->get());
+                        sort($roleIds);
+                        sort($currentRoleIds);
+
+                        if ($roleIds !== $currentRoleIds) {
+                            $model->replaceRoles($roleIds);
+                        }
+                    }
                 } catch (ValidationException $exception) {
                     if (! $request instanceof EntityRequest) {
                         throw $exception;
@@ -538,7 +551,6 @@ class UserEntity extends Entity
                         ->mapWithKeys(fn (array $messages, string $field) => [ResourceFields::PREFIX.'.'.$field => $messages])
                         ->all());
                 }
-                $model->replaceRoles($request->input('roles', []));
             }, ['password', 'remember_token', 'must_change_password']);
 
             if ($shouldLogPasswordChange) {
@@ -550,6 +562,141 @@ class UserEntity extends Entity
                 );
             }
         });
+    }
+
+    /**
+     * Seed the form with the actual editable values rather than raw Eloquent
+     * relations. The UI displays field defaults, but unchanged inputs are still
+     * submitted from the form seed, so those defaults must exist in the seed.
+     *
+     * @return array<string, mixed>
+     */
+    public function editFormValues(Model $user): array
+    {
+        return array_replace($user->toArray(), $this->managedAccountValues($user), [
+            'roles'                => $this->selectedRoleIds($user->roles),
+            'permissions'          => $this->normalizePermissionMap($user->getAttribute('permissions')),
+            'must_change_password' => (bool) $user->getAttribute('must_change_password'),
+            'password'             => '',
+        ]);
+    }
+
+    /**
+     * @return array{emails: array<int, array{address: string, is_primary: bool}>, login_id: ?string, phone: ?string, email_verified: bool, phone_verified: bool}
+     */
+    protected function managedAccountValues(Model $user): array
+    {
+        $accounts = $user->exists ? $user->userAccounts()->get() : collect();
+        $email = $accounts->firstWhere('provider', LoginProvider::Email->value);
+        $phone = $accounts->firstWhere('provider', LoginProvider::Phone->value);
+        $emails = $accounts->where('provider', LoginProvider::Email->value)
+            ->map(fn (UserAccount $account): array => [
+                'address'    => (string) $account->identifier,
+                'is_primary' => (bool) $account->is_primary,
+            ])
+            ->filter(fn (array $row): bool => filled($row['address']))
+            ->values()
+            ->all();
+
+        // Legacy users may still have only the host's mirrored email column.
+        if ($emails === [] && filled($user->getAttribute('email'))) {
+            $emails = [['address' => (string) $user->getAttribute('email'), 'is_primary' => true]];
+        }
+
+        return [
+            'emails'         => $emails,
+            'login_id'       => $accounts->firstWhere('provider', LoginProvider::Id->value)?->identifier,
+            'phone'          => $phone?->identifier,
+            'email_verified' => $email !== null ? $email->verified_at !== null : $user->getAttribute('email_verified_at') !== null,
+            'phone_verified' => $phone?->verified_at !== null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $existing
+     *
+     * @return array<string, mixed>
+     */
+    protected function submittedAccountValues(Request $request, Model $user, array $existing): array
+    {
+        $payload = $existing;
+
+        if (is_array($request->input('emails'))) {
+            $payload['emails'] = collect($request->input('emails'))
+                ->filter(fn ($row) => is_array($row) && filled($row['address'] ?? null))
+                ->map(fn (array $row): array => [
+                    'address'    => (string) $row['address'],
+                    'is_primary' => in_array($row['is_primary'] ?? false, [true, 1, '1'], true),
+                ])->values()->all();
+        }
+
+        foreach (['login_id', 'phone'] as $field) {
+            if ($request->exists($field)) {
+                $payload[$field] = is_string($request->input($field)) && filled($request->input($field))
+                    ? $request->input($field) : null;
+            }
+        }
+
+        // An older client may still submit an unchanged host contact-phone
+        // column from the raw model seed, even without a linked phone account.
+        // Do not implicitly turn that contact number into a new login provider.
+        if ($user->exists && ! $request->exists('emails') && $request->exists('email')
+            && $existing['phone'] === null && $request->input('phone') === $user->getAttribute('phone')) {
+            $payload['phone'] = null;
+        }
+
+        foreach (['email_verified', 'phone_verified'] as $field) {
+            if ($request->exists($field)) {
+                $payload[$field] = $request->boolean($field);
+            }
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Normalize older clients' serialized role objects to scalar primary keys.
+     * Omitted/null role inputs preserve assignments; an explicit empty array
+     * still allows authorized callers to clear assignments.
+     *
+     * @return array<int, string>|null
+     */
+    protected function submittedRoleIds(Request $request): ?array
+    {
+        $submitted = $request->input('roles');
+
+        if ($submitted === null) {
+            return null;
+        }
+
+        $role = new (Orbit::model(Role::class));
+        $ids = [];
+        $invalid = fn () => ValidationException::withMessages(['roles' => __('One or more selected roles are not available.')]);
+
+        if (! is_array($submitted) || ! array_is_list($submitted)) {
+            throw $invalid();
+        }
+
+        foreach ($submitted as $value) {
+            $id = is_array($value) ? ($value['id'] ?? null) : $value;
+
+            if ((! is_string($id) && ! is_int($id)) || blank($id)
+                || (in_array(HasUuids::class, class_uses_recursive($role), true) && ! Str::isUuid((string) $id))
+                || ($role->getKeyType() === 'int' && ! ctype_digit((string) $id))) {
+                throw $invalid();
+            }
+
+            $ids[] = (string) $id;
+        }
+
+        $ids = array_values(array_unique($ids));
+        $found = $role->newQuery()->whereIn($role->getKeyName(), $ids)->pluck($role->getKeyName())->map(fn ($id) => (string) $id)->all();
+
+        if (array_diff($ids, $found) !== []) {
+            throw $invalid();
+        }
+
+        return $ids;
     }
 
     public function onDelete(Model $model): void

@@ -559,6 +559,7 @@
     "Role": "역할",
     "Role permissions appear as inherited. Click a permission to cycle inherit, allow, or deny.": "역할 권한은 상속된 것으로 표시됩니다. 권한을 클릭하면 상속·허용·거부를 순환합니다.",
     "Role permissions appear as inherited. Use direct permissions to allow or deny a specific ability.": "역할 권한은 상속된 것으로 표시됩니다. 특정 기능만 별도로 허용하거나 거부하려면 직접 권한을 사용하세요.",
+    "One or more selected roles are not available.": "선택한 역할 중 사용할 수 없는 역할이 있습니다.",
     "Roles": "역할",
     "Roles grant their permissions to the user.": "역할은 사용자에게 자신의 권한을 부여합니다.",
     "Route Name": "라우트 이름",
