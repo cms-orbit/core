@@ -2,6 +2,21 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.12 - 2026-12-24
+
+### Fixed
+
+- Preserve the current login accounts and role assignments when an administrator edits unrelated profile information, including legacy browser payloads. User edit screens now submit canonical managed-account values and role IDs instead of raw relationship objects.
+- Reject malformed or unavailable role IDs and normalized login identifiers as form validation errors. Explicit, authorized role replacement and clearing remain supported.
+- Roll back profile attributes, account changes, permissions, role assignments and audit records together if saving fails. Convert managed-account uniqueness conflicts into validation errors instead of HTTP 500 responses.
+- Avoid converting an unchanged host contact phone number into a new login identity.
+
+### Validation
+
+- Core: 51 tests and 190 assertions passed, with GitHub CI passing on PHP 8.4, PHP 8.5, PHP 8.6 and TypeScript/frontend regression tests.
+- Isolated Laravel 13.36 / PostgreSQL 18 host integration: 13 tests and 58 assertions passed, including the exact raw admin-edit round trip that previously removed email and roles.
+- Composer audit and production npm audit: no reported security advisories.
+
 ## 4.7.11 - 2026-12-16
 
 ### Fixed
