@@ -2,6 +2,19 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.13 - 2026-12-24
+
+### Fixed
+
+- Synchronize browser preferences safely with React 19 and SSR hydration, including storage, cookies, and theme.
+- Preserve optimistic URL-filter state and render registered UI components with stable identities.
+- Correct permission and color fields, and isolate frontend fixture caches.
+
+### Validation
+
+- Core PHP: 51 tests / 190 assertions; GitHub CI PHP 8.4, 8.5, 8.6 and TypeScript passed.
+- All four Playwright frontend integration tests passed, including browser preference hydration.
+
 ## 4.7.12 - 2026-12-24
 
 ### Fixed
