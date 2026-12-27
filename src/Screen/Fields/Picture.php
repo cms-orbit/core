@@ -8,6 +8,8 @@ use CmsOrbit\Core\Attachment\Models\Attachment;
 use CmsOrbit\Core\Screen\Field;
 use CmsOrbit\Core\Support\Facades\Orbit;
 use CmsOrbit\Core\Support\Init;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Support\Str;
 
 /**
  * Class Picture.
@@ -101,14 +103,26 @@ class Picture extends Field
         $this->set('target', 'id');
 
         return $this->addBeforeRender(function () {
-            $value = (string) $this->get('value');
+            $value = $this->get('value');
 
             if ((! is_string($value) && ! is_int($value)) || empty($value)) {
                 return;
             }
 
-            /** @var Attachment $attach */
+            // Branding defaults are static assets even though uploads store IDs.
+            if (is_string($value) && (preg_match('~^/(?![/\\\\])~', $value) || Str::isUrl($value, ['http', 'https']))) {
+                $this->set('url', $value);
+
+                return;
+            }
+
+            /** @var class-string<Attachment> $attach */
             $attach = Orbit::model(Attachment::class);
+
+            // PostgreSQL rejects non-UUID bindings before a missing row can be returned.
+            if (! Str::isUuid($value) && in_array(HasUuids::class, class_uses_recursive($attach), true)) {
+                return;
+            }
 
             $url = optional($attach::find($value))->url();
 
