@@ -2,6 +2,18 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.14 - 2026-12-27
+
+### Fixed
+
+- Restore Inertia validation feedback on standalone hosts, including the localized login lockout retry delay. Respect named error bags and existing host-defined error props.
+- Preview static branding assets and HTTP(S) image URLs without querying UUID attachment columns. Skip malformed or structured ID inputs while preserving valid attachment ID lookups and upload targets.
+
+### Validation
+
+- Core PHP: 57 tests / 217 assertions, Pint and Composer validation passed.
+- Isolated PostgreSQL 18: 2 HTTP regression tests / 14 assertions, covering Branding settings and the login lockout POST/redirect/Inertia GET flow.
+
 ## 4.7.13 - 2026-12-24
 
 ### Fixed
