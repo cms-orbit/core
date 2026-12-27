@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Inertia\Middleware as InertiaMiddleware;
 use ReflectionMethod;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -50,6 +51,12 @@ class ShareOrbitInertia
         // A distinct asset version makes Inertia answer such visits with 409.
         $hostVersion = (string) Inertia::getVersion();
         Inertia::version(static fn (): string => 'orbit:'.$hostVersion);
+
+        // A standalone host may not register Inertia's middleware. Preserve any
+        // custom error sharing already supplied by the host.
+        if (! array_key_exists('errors', Inertia::getShared())) {
+            Inertia::share('errors', Inertia::always((new InertiaMiddleware)->resolveValidationErrors($request)));
+        }
 
         Inertia::share([
             'name' => config('app.name'),
