@@ -2,6 +2,17 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.15 - 2026-12-28
+
+### Fixed
+
+- Type the `HasOrbitUserAccounts` relations as `HasMany<UserAccount, $this>` and `HasOne<UserAccount, $this>`, so static analysis on host apps sees `UserAccount` scopes such as `provider()` and `identifier()` through `userAccounts()`. PHPDoc only; runtime behaviour is unchanged.
+
+### Validation
+
+- Core PHP: 56 passed, 1 skipped / 216 assertions; Pint and Composer validation passed.
+- Host check (Larastan level 7): the `HasMany::provider()` "undefined method" error on a host `User` using the trait is gone, and no other result changes.
+
 ## 4.7.14 - 2026-12-27
 
 ### Fixed
