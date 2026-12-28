@@ -25,11 +25,21 @@ trait HasOrbitUserAccounts
         });
     }
 
+    /**
+     * Every login account of this user, the primary one first.
+     *
+     * @return HasMany<UserAccount, $this>
+     */
     public function userAccounts(): HasMany
     {
         return $this->hasMany(UserAccount::class, 'user_id')->orderByDesc('is_primary')->orderBy('id');
     }
 
+    /**
+     * The primary e-mail login account, mirrored onto the user's e-mail column.
+     *
+     * @return HasOne<UserAccount, $this>
+     */
     public function primaryEmailAccount(): HasOne
     {
         return $this->hasOne(UserAccount::class, 'user_id')
