@@ -70,6 +70,10 @@ interface FieldNode {
 }
 ```
 
+`check-box` nodes whose `name` ends with `[]` share one array: each node's `value` is
+the member it contributes and `attributes.checked` is its initial state. Table rows use
+`_models[]` this way, and drop-down `button` actions post the ticked keys as `_models`.
+
 Custom field props (`props`) in use:
 
 - `permission-matrix`: `{ groups: { group: string, permissions: { slug, label }[] }[] }`. Value is a `{slug:true}` map or a slug array; the component submits the checked slugs as an array (grouped checkboxes with per-group "select all").

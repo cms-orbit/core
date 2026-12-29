@@ -74,7 +74,23 @@ export function TextAreaField(props: FieldComponentProps) {
 }
 
 export function CheckBoxField(props: FieldComponentProps) {
-    const { name, value, errors, onChange } = props;
+    const { node, name, value, errors, onChange } = props;
+    /** `name[]` checkboxes share one array, each contributing its own value. */
+    const isMember = name?.endsWith('[]') ?? false;
+    const ownValue = str(node.value);
+    const members = Array.isArray(value) ? value.map(str) : bool(attr(props, 'checked')) ? [ownValue] : [];
+    const checked = isMember ? members.includes(ownValue) : Boolean(value);
+
+    const toggle = (next: boolean) => {
+        if (!isMember) {
+            onChange?.(next);
+
+            return;
+        }
+
+        const others = members.filter((member) => member !== ownValue);
+        onChange?.(next ? [...others, ownValue] : others);
+    };
 
     return (
         <FieldShell help={attr<string>(props, 'help')} error={errors[0]}>
@@ -83,8 +99,8 @@ export function CheckBoxField(props: FieldComponentProps) {
                     name={name ?? undefined}
                     type="checkbox"
                     className="h-4 w-4 rounded border-gray-300 text-orbit-primary-600 focus:ring-2 focus:ring-orbit-primary-500/40 dark:border-white/20 dark:bg-gray-900"
-                    checked={Boolean(value)}
-                    onChange={(event) => onChange?.(event.target.checked)}
+                    checked={checked}
+                    onChange={(event) => toggle(event.target.checked)}
                 />
                 {attr<string>(props, 'placeholder') ?? attr<string>(props, 'title')}
             </label>

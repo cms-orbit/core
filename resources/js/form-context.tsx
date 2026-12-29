@@ -33,6 +33,9 @@ type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 const OrbitFormContext = createContext<OrbitFormContextValue | null>(null);
 
+/** Form key holding the record keys ticked in a table's `_models[]` checkboxes. */
+export const SELECTED_MODELS = '_models';
+
 /** Convert a field name (`model[title]`, `model.title`, `tags[]`) into a path. */
 export function nameToPath(name: string): string[] {
     return name

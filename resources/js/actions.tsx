@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import type { FieldComponentProps, FieldNode } from './contract';
-import { useOptionalOrbitForm } from './form-context';
+import { SELECTED_MODELS, useOptionalOrbitForm } from './form-context';
 import { cn } from './lib/cn';
 import { MissingComponent } from './registry';
 import type { ActionComponent } from './registry';
@@ -212,7 +212,7 @@ export function DropDownAction(props: FieldComponentProps) {
             {open ? (
                 <div className="absolute right-0 z-30 mt-1 min-w-44 rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800">
                     {list.map((item, index) => (
-                        <DropDownItem key={item.name ?? `${item.component}-${index}`} node={item} data={props.data} />
+                        <DropDownItem key={item.name ?? `${item.component}-${index}`} node={item} data={props.data} onSelect={() => setOpen(false)} />
                     ))}
                 </div>
             ) : null}
@@ -220,7 +220,17 @@ export function DropDownAction(props: FieldComponentProps) {
     );
 }
 
-function DropDownItem({ node, data }: { node: FieldNode; data: Record<string, unknown> }) {
+function DropDownItem({
+    node,
+    data,
+    onSelect,
+}: {
+    node: FieldNode;
+    data: Record<string, unknown>;
+    onSelect: () => void;
+}) {
+    const form = useOptionalOrbitForm();
+    const confirm = useConfirm();
     const href = (node.attributes['action'] as string | undefined) ?? (node.attributes['href'] as string | undefined);
     const text = (node.attributes['name'] as string) ?? node.name ?? '';
     const itemClass =
@@ -229,9 +239,34 @@ function DropDownItem({ node, data }: { node: FieldNode; data: Record<string, un
 
     if (node.component === 'button') {
         const action = node.attributes['action'] as string | undefined;
+        const confirmMessage = node.attributes['confirm'] as string | undefined;
+
+        const handleClick = async () => {
+            const selected = form?.getValue(SELECTED_MODELS);
+
+            onSelect();
+
+            if (confirmMessage) {
+                const danger = variantFromClass(node.attributes['class']) === 'danger';
+
+                if (!(await confirm({ message: confirmMessage, danger }))) {
+                    return;
+                }
+            }
+
+            if (!action) {
+                return;
+            }
+
+            if (Array.isArray(selected) && selected.length > 0) {
+                router.post(action, { [SELECTED_MODELS]: selected }, { onSuccess: () => form?.setValue(SELECTED_MODELS, []) });
+            } else {
+                router.post(action);
+            }
+        };
 
         return (
-            <button type="button" className={itemClass} onClick={() => action && router.post(action)}>
+            <button type="button" className={itemClass} onClick={handleClick}>
                 {icon}
                 {text}
             </button>
