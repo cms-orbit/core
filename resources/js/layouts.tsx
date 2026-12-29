@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ColumnNode, FieldNode, LayoutComponentProps, LayoutNode } from './contract';
 import { ChartLayout } from './layouts/chart';
 import { EntityTableToolbar, TableFilterTabs, TablePagination, defaultHiddenColumnSlugs, tableFilterFields } from './layouts/entity-table-toolbar';
@@ -12,6 +12,7 @@ import { BrandingSettingsLayout } from './layouts/branding-settings';
 import { SeoSettingsLayout } from './layouts/seo-settings';
 import { SettingsHubLayout } from './layouts/settings-hub';
 import { SortableLayout } from './layouts/sortable';
+import { SELECTED_MODELS, useOptionalOrbitForm } from './form-context';
 import { useStoredPreference, writeStoredPreference } from './lib/browser-preferences';
 import { cn } from './lib/cn';
 import { useT } from './lib/i18n';
@@ -270,6 +271,30 @@ export function TabPaneLayout({ node, data, screen }: LayoutComponentProps) {
     return <LayoutChildren nodes={node.children} data={data} screen={screen} className="space-y-4" />;
 }
 
+/** Forget ticked rows once they leave the table, so bulk actions never reach hidden records. */
+function useVisibleSelection(rows: Record<string, unknown>[]): void {
+    const form = useOptionalOrbitForm();
+    const visible = rows
+        .flatMap((row) => Object.keys((row._cells as Record<string, unknown> | undefined) ?? {}).map((slug) => fieldCell(row, { slug } as ColumnNode)))
+        .filter((field) => field?.name === `${SELECTED_MODELS}[]`)
+        .map((field) => String(field?.value));
+    const signature = visible.join('\n');
+    const previous = useRef(signature);
+
+    useEffect(() => {
+        if (previous.current === signature) {
+            return;
+        }
+
+        previous.current = signature;
+        const selected = form?.getValue(SELECTED_MODELS);
+
+        if (Array.isArray(selected)) {
+            form?.setValue(SELECTED_MODELS, selected.filter((key) => signature.split('\n').includes(String(key))));
+        }
+    }, [form, signature]);
+}
+
 function cellValue(row: Record<string, unknown>, column: ColumnNode): unknown {
     return row[column.name];
 }
@@ -284,6 +309,7 @@ export function TableLayout({ node, data, screen }: LayoutComponentProps) {
     const hasSerializedRows = Array.isArray(node.data.rows);
     const isDeferred = hasTarget && raw === undefined && !hasSerializedRows;
     const rows = asRows(node.data.rows ?? raw);
+    useVisibleSelection(rows);
     const withToolbar = Boolean(node.data.withToolbar);
     const withSearch = Boolean(node.data.withSearch);
     const searchColumn = (node.data.searchColumn as string | null | undefined) ?? null;
