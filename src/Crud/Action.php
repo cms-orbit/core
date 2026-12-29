@@ -30,6 +30,17 @@ abstract class Action
     abstract public function handle(Collection $models);
 
     /**
+     * The CRUD ability required to run the action ("delete", "restore", …).
+     *
+     * By default the user needs the entity's edit permission, or its list
+     * permission when the entity does not register an edit permission.
+     */
+    public function ability(): ?string
+    {
+        return null;
+    }
+
+    /**
      * Unique action identifier used in the request payload.
      */
     public static function name(): string
