@@ -83,6 +83,7 @@ class User extends Authenticatable
         'permissions'          => 'array',
         'email_verified_at'    => 'datetime',
         'must_change_password' => 'bool',
+        'password'             => 'hashed',
     ];
 
     /**
