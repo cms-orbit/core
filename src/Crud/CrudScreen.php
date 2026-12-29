@@ -81,18 +81,37 @@ abstract class CrudScreen extends Screen
     }
 
     /**
+     * Whether the current user may run the given bulk action.
+     */
+    protected function canRunAction(Action $action): bool
+    {
+        $ability = $action->ability();
+
+        if ($ability === null) {
+            $registered = collect($this->entity()->permissions()->items)
+                ->contains('slug', $this->entity()->abilityPermission('update'));
+
+            $ability = $registered ? 'update' : 'viewAny';
+        }
+
+        return $this->can($ability);
+    }
+
+    /**
      * The selectable action buttons with their dispatch parameters bound.
      */
     protected function availableActions(): Collection
     {
         return $this->actions()
+            ->filter(fn (Action $action) => $this->canRunAction($action))
             ->map(fn (Action $action) => $action->button()
                 ->method('action')
                 ->parameters(array_merge(
                     $action->button()->get('parameters', []),
                     ['_action' => $action->name()]
                 )))
-            ->filter(fn (ActionButton $button) => $button->isSee());
+            ->filter(fn (ActionButton $button) => $button->isSee())
+            ->values();
     }
 
     /**
@@ -113,6 +132,14 @@ abstract class CrudScreen extends Screen
      */
     public function action(ActionRequest $request)
     {
+        /** @var Action $action */
+        $action = $this->actions()
+            ->filter(fn (Action $action) => $action->name() === $request->query('_action'))
+            ->whenEmpty(fn () => abort(405))
+            ->first();
+
+        abort_unless($this->canRunAction($action), 403);
+
         $models = $request->models();
 
         if ($models->isEmpty()) {
@@ -120,12 +147,6 @@ abstract class CrudScreen extends Screen
 
             return back();
         }
-
-        /** @var Action $action */
-        $action = $this->actions()
-            ->filter(fn (Action $action) => $action->name() === $request->query('_action'))
-            ->whenEmpty(fn () => abort(405))
-            ->first();
 
         return $action->handle($models);
     }
