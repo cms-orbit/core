@@ -499,7 +499,7 @@ export function MetricLayout({ node }: LayoutComponentProps) {
     return (
         <div className="space-y-2">
             {title ? <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-200">{title}</h3> : null}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
                 {metrics.map((metric, index) => (
                     <Card key={metric.label ?? index} className="border-gray-200/80 dark:border-white/10">
                         <CardBody className="py-4">
