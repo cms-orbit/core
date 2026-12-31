@@ -2,6 +2,17 @@
 
 이 문서는 `cms-orbit/core`의 릴리스 노트를 기록합니다.
 
+## 4.7.16 - 2026-12-31
+
+### Fixed
+
+- `Layout::metrics()` cards fill each row by the available width (`auto-fit`, 10rem minimum) instead of jumping from two to four columns only at the `xl` breakpoint. A half-width admin window now shows four or five cards per row instead of two wide cards with empty space, and a phone shows two.
+
+### Validation
+
+- Core frontend: `types:check` passed, 4 frontend tests passed.
+- Host check (AI Market, 960px and 375px): the platform dashboard's 4- and 5-card metric rows each sit on one row at 960px.
+
 ## 4.7.15 - 2026-12-28
 
 ### Fixed
